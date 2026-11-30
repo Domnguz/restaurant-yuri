@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ProductoController;
+use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\Mesero\PedidoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealtimeController;
@@ -132,6 +133,33 @@ Route::middleware(['auth', 'role:admin'])
 
         Route::put('/categorias/{categoria}', [CategoriaController::class, 'update'])
             ->name('categorias.update');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Usuarios y Roles
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('/usuarios', [UsuarioController::class, 'index'])
+            ->name('usuarios.index');
+
+        Route::get('/usuarios/crear', [UsuarioController::class, 'create'])
+            ->name('usuarios.create');
+
+        Route::post('/usuarios', [UsuarioController::class, 'store'])
+            ->name('usuarios.store');
+
+        Route::get('/usuarios/{usuario}/editar', [UsuarioController::class, 'edit'])
+            ->name('usuarios.edit');
+
+        Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update'])
+            ->name('usuarios.update');
+
+        Route::delete('/usuarios/{usuario}', [UsuarioController::class, 'destroy'])
+            ->name('usuarios.destroy');
+
+        Route::post('/usuarios/{usuario}/cerrar-sesion', [UsuarioController::class, 'cerrarSesion'])
+            ->name('usuarios.cerrar-sesion');
 
     });
 

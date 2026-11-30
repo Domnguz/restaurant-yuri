@@ -39,3 +39,31 @@ test('users can logout', function () {
     $this->assertGuest();
     $response->assertRedirect('/');
 });
+
+test('a second device cannot login with the same account while an active session exists', function () {
+    $user = User::factory()->create([
+        'role' => 'mesero',
+        'active_session_id' => 'sesion-celular-1',
+        'session_expires_at' => now()->addMinutes(15),
+    ]);
+
+    $response = $this->from('/login')->post('/login', [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $response->assertRedirect('/login')
+        ->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+
+    // Una vez que se cierra o libera la sesión del primer dispositivo, ya puede ingresar
+    $user->clearActiveSession();
+
+    $this->post('/login', [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertRedirect(route('admin.mesero.pedidos.index', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+});

@@ -28,6 +28,8 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        $request->user()->registerActiveSession($request->session()->getId());
+
         if ($request->user()->role === 'admin') {
             return redirect()->route('admin.dashboard');
         }
@@ -44,6 +46,8 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $request->user()?->clearActiveSession();
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

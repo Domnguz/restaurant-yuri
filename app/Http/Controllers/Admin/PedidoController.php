@@ -63,11 +63,12 @@ class PedidoController extends Controller
             'metodo_pago' => ['required', 'in:efectivo,yape,plin,tarjeta'],
             'monto_recibido' => ['nullable', 'numeric', 'min:0', 'required_if:metodo_pago,efectivo'],
             'total_revisado' => ['nullable', 'numeric', 'min:0'],
-            'comprobante_tipo' => ['required', 'in:boleta,factura'],
+            'comprobante_tipo' => ['nullable', 'in:rapido,boleta,factura'],
             'cliente_nombre' => ['nullable', 'string', 'max:160', 'required_if:comprobante_tipo,factura'],
             'cliente_documento' => ['nullable', 'string', 'max:20', 'required_if:comprobante_tipo,factura'],
             'cliente_direccion' => ['nullable', 'string', 'max:255', 'required_if:comprobante_tipo,factura'],
         ]);
+        $data['comprobante_tipo'] = $data['comprobante_tipo'] ?? 'rapido';
         if ($data['comprobante_tipo'] === 'factura' && ! preg_match('/^\d{11}$/', $data['cliente_documento'])) {
             throw ValidationException::withMessages(['cliente_documento' => 'Para emitir una factura interna, ingresa un RUC de 11 dígitos.']);
         }
@@ -76,17 +77,22 @@ class PedidoController extends Controller
         }
         $pedido = $this->change($pedido, function ($order) use ($data) {
             $this->checkReviewedTotal($order, $data);
-            $received = $data['metodo_pago'] === 'efectivo' ? (float) $data['monto_recibido'] : null;
+            $hasReceivedInput = isset($data['monto_recibido']) && $data['monto_recibido'] !== '';
+            $received = $hasReceivedInput
+                ? (float) $data['monto_recibido']
+                : ($data['metodo_pago'] === 'efectivo' ? null : (float) $order->total);
             if ($received !== null && $received < (float) $order->total) {
                 throw ValidationException::withMessages(['monto_recibido' => 'El monto recibido es insuficiente. Faltan S/ '.number_format((float) $order->total - $received, 2)]);
             }
+            $esRapido = $data['comprobante_tipo'] === 'rapido';
+            $nombreCliente = trim((string) ($data['cliente_nombre'] ?? ''));
             $order->update([
                 'estado' => 'pagado', 'metodo_pago' => $data['metodo_pago'], 'monto_recibido' => $received,
                 'vuelto' => $received !== null ? round($received - (float) $order->total, 2) : null, 'pagado_at' => now(),
                 'comprobante_tipo' => $data['comprobante_tipo'],
-                'cliente_nombre' => $data['cliente_nombre'] ?? 'Cliente',
-                'cliente_documento' => $data['cliente_documento'] ?? null,
-                'cliente_direccion' => $data['cliente_direccion'] ?? null,
+                'cliente_nombre' => $nombreCliente !== '' ? $nombreCliente : 'Cliente',
+                'cliente_documento' => $esRapido ? null : ($data['cliente_documento'] ?? null),
+                'cliente_direccion' => $data['comprobante_tipo'] === 'factura' ? ($data['cliente_direccion'] ?? null) : null,
             ]);
             $order->mesa->update(['estado' => 'disponible']);
         }, 'paid');

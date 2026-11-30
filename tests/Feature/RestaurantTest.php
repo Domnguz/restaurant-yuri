@@ -134,3 +134,42 @@ it('delivers the waiter form to the administrator and keeps management restricte
     $this->getJson(route('admin.pedidos.actualizaciones'))
         ->assertJsonCount(0, 'pedidos')->assertJsonPath('mesas.0.estado', 'disponible');
 });
+
+it('registers a quick receipt with only the customer name and displays the amount received on the printable receipt', function () {
+    Http::fake();
+    $waiter = User::factory()->create(['name' => 'Carlos Mesero', 'role' => 'mesero']);
+    $admin = User::factory()->create(['role' => 'admin']);
+    $category = Categoria::create(['nombre' => 'Platos', 'activo' => true]);
+    $product = Producto::create(['categoria_id' => $category->id, 'nombre' => 'Clarito', 'precio' => 22.50, 'activo' => true]);
+    $table = Mesa::create(['numero' => 3, 'zona' => 'interior', 'estado' => 'disponible']);
+
+    $this->actingAs($waiter)->postJson(route('admin.mesero.pedidos.store', $table), [
+        'items' => [['producto_id' => $product->id, 'precio' => 22.50]],
+    ])->assertOk();
+
+    $order = Pedido::first();
+
+    $this->actingAs($admin)->post(route('admin.pedidos.pago', $order), [
+        'metodo_pago' => 'efectivo',
+        'comprobante_tipo' => 'rapido',
+        'cliente_nombre' => 'Juan Pérez',
+        'monto_recibido' => 50,
+    ])->assertSessionHasNoErrors();
+
+    $order->refresh();
+    expect($order->estado)->toBe('pagado')
+        ->and($order->comprobante_tipo)->toBe('rapido')
+        ->and($order->cliente_nombre)->toBe('Juan Pérez')
+        ->and($order->cliente_documento)->toBeNull()
+        ->and($order->monto_recibido)->toBe('50.00')
+        ->and($order->vuelto)->toBe('27.50');
+
+    $this->actingAs($admin)->get(route('admin.pedidos.comprobante', $order))
+        ->assertOk()
+        ->assertSee('COMPROBANTE DE PAGO')
+        ->assertSee('Juan Pérez')
+        ->assertSee('Monto recibido')
+        ->assertSee('S/ 50.00')
+        ->assertSee('S/ 27.50')
+        ->assertDontSee('Dirección fiscal');
+});

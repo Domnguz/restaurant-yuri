@@ -42,6 +42,9 @@ it('renders recent order details with bounded queries and preserves weekly sales
     }
 
     $response->assertViewHas('ventasHoy', 15.0)
+        ->assertViewHas('pagadosHoy', 5)
+        ->assertViewHas('ticketPromedio', 3.0)
+        ->assertViewHas('porCobrar', 0.0)
         ->assertViewHas('ventasSemana', fn ($week) => $week->count() === 7
             && $week->first()['ventas'] === 7.0
             && $week->last()['ventas'] === 15.0
